@@ -3,6 +3,21 @@
 Every commit bumps the patch version; major features bump the minor version.
 The full per-commit history is `git log --oneline` (each subject ends with its version).
 
+## 0.5.7 (2026-12-10): maintenance, coverage gates, dashboard after a selection change
+
+- **Dashboard:** after people are added or removed on the People view, opening the dashboard
+  shows the loading state until the new selection is loaded, never the previous people; if that
+  reload fails, the last data stays visible and the next poll tries again.
+- **Quality gate:** line and branch coverage are each gated at 99 % (`tools/coverage_gate.py`,
+  run by the local pipeline and `make test`); both are 100 % now. CI publishes the measured
+  values to the README badges through the `badges` branch.
+- **Dependencies:** FastAPI 0.166.0, Uvicorn 0.56.0, SQLAlchemy 2.1.10, pydantic-settings
+  2.16.4, HTTPX2 2.18.1, Playwright 1.65.3, uv 0.13.13, setup-uv v10.4.2. Dependabot no longer
+  proposes the Python 3.15 base image (the project stays on 3.14).
+- **Docs:** `VISION.md`, `plan.md`, `ideas20261015.md` and `SECURITY.md` moved into
+  [`docs/`](docs/); the docs test now checks every Markdown file there.
+- Removed the unused `SyncService.contributions_due` helper.
+
 ## 0.5.6 (2026-11-27): documentation refresh, outage recovery
 
 - **Sync:** an outage or rate limit during the milestone sync now also retries it on the next

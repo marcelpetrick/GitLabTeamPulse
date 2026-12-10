@@ -1,3 +1,11 @@
+# Plan — v0.5.7: maintenance cycle
+
+**Status: done on 2026-12-10.** Dependency update; line and branch coverage gated at 99 % each
+(both 100 %) with badges published from CI; root documents moved into `docs/`; Dependabot
+ignores Python 3.15; the dashboard no longer shows the previous selection for a moment after
+people are added on the People view (a reported "had to press F5"; in the logs and the demo the
+new person's data was there on the first fetch, the stale first paint was the visible flaw).
+
 # Plan — v0.5.5 and v0.5.6: dependencies, token recovery, docs
 
 **Status: done on 2026-11-27.** v0.5.5 updated HTTPX, Ruff, uv and `setup-uv`, and made a

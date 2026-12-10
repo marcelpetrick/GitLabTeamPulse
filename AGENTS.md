@@ -65,8 +65,8 @@ make run         # dashboard against the real GitLab (reads .env)
 tests with coverage, E2E, package build, a wheel smoke test in a clean venv, a Docker smoke test
 (when Docker is available), then opens the coverage report and launches the demo. Useful flags:
 `--noRun` (don't launch the demo), `--noOpen` (don't open the report), `--noE2E`, `--noDocker`,
-`--report-dir PATH` (keep logs, `junit.xml`, `coverage.xml`, `summary.txt`). For an unattended
-run use `./localPipeline.sh --noRun --noOpen`.
+`--report-dir PATH` (keep logs, `junit.xml`, `coverage.xml`, `badges/`, `summary.txt`). For an
+unattended run use `./localPipeline.sh --noRun --noOpen`.
 
 ## Quality gate
 
@@ -75,8 +75,8 @@ All of these must stay green; never weaken them to get a change through.
 - **Ruff** lint and format (line length 100, rule set in `pyproject.toml`).
 - **mypy strict** over `src/` with the pydantic plugin.
 - **pytest with line and branch coverage gates of 99% each**, checked separately by
-  `tools/coverage_gate.py` (CI publishes both to the README badges). Both are 100% now; keep them there
-  and add tests with every change. Warnings are errors (`filterwarnings = ["error"]`).
+  `tools/coverage_gate.py` (CI publishes both to the README badges). Both are 100% now; keep
+  them there and add tests with every change. Warnings are errors (`filterwarnings = ["error"]`).
 - **Playwright E2E** in `tests/e2e/` against real HTTP servers (fake GitLab + app).
 - **Migration drift** (`tests/test_db.py::test_models_and_migrations_do_not_drift`): models
   must match the Alembic migrations. Every schema change needs a new numbered migration
