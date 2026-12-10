@@ -11,7 +11,7 @@ cleanly everywhere Mermaid is supported.
 
 Related documents: [`README.md`](../README.md) (usage and configuration),
 [`GRAPHQL.md`](GRAPHQL.md) (why GraphQL is used for timelogs and epics),
-[`VISION.md`](../VISION.md) (requirements) and [`CHANGELOG.md`](../CHANGELOG.md).
+[`VISION.md`](VISION.md) (requirements) and [`CHANGELOG.md`](../CHANGELOG.md).
 
 ## Architectural drivers
 

@@ -8,12 +8,12 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-TOP_LEVEL = ("README.md", "CHANGELOG.md", "SECURITY.md")
-DOCS = [*(ROOT / name for name in TOP_LEVEL), *sorted((ROOT / "docs").glob("*.md"))]
+TOP_LEVEL = ("README.md", "CHANGELOG.md", "AGENTS.md")
+DOCS = [*(ROOT / name for name in TOP_LEVEL), *sorted((ROOT / "docs").rglob("*.md"))]
 LINK = re.compile(r"\]\(([^)#\s]+)(?:#[^)]*)?\)")
 
 
-@pytest.mark.parametrize("document", DOCS, ids=lambda p: p.name)
+@pytest.mark.parametrize("document", DOCS, ids=lambda p: str(p.relative_to(ROOT)))
 def test_relative_links_resolve(document: Path) -> None:
     broken = [
         target
@@ -22,6 +22,11 @@ def test_relative_links_resolve(document: Path) -> None:
         and not (document.parent / target).exists()
     ]
     assert broken == []
+
+
+def test_only_entry_point_documents_stay_in_the_root() -> None:
+    """Everything else lives under docs/ (LICENSE stays where packaging and GitHub expect it)."""
+    assert sorted(p.name for p in ROOT.glob("*.md")) == sorted(TOP_LEVEL)
 
 
 def test_architecture_covers_the_c4_levels() -> None:

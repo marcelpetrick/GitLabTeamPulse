@@ -2,8 +2,8 @@
 
 Added in v0.4.0 for the head of department as the main stakeholder: see what is stuck, late or
 waiting across the monitored people, follow milestones, and look at named teams over weeks,
-months and quarters. Background: [`ideas20261015.md`](../../ideas20261015.md) and
-[`plan.md`](../../plan.md).
+months and quarters. Background: [`ideas20261015.md`](../ideas20261015.md) and
+[`plan.md`](../plan.md).
 
 Everything works on **GitLab Free**. Premium-only APIs are not used; where Premium has a
 feature (milestone burndown, contribution analytics), Team Pulse computes the same facts from

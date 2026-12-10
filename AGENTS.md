@@ -42,7 +42,8 @@ the saved theme before first paint), `favicon.svg` and `js/`: `api.js`
 `statusbar.js`, `about.js`, `meeting.js` (meeting summary dialog), `format.js`, `ui.js`.
 
 Other places: `tests/` (unit and integration; `tests/e2e/` for Playwright), `tools/`
-(`bump_version.py`, `screenshots.py`, `coverage_gate.py`), `docs/`, `VISION.md`, `plan.md`, `CHANGELOG.md`.
+(`bump_version.py`, `screenshots.py`, `coverage_gate.py`), `docs/` (including `VISION.md`,
+`plan.md`, `SECURITY.md`), `CHANGELOG.md`.
 
 ## Setup and commands
 
@@ -81,7 +82,7 @@ All of these must stay green; never weaken them to get a change through.
   must match the Alembic migrations. Every schema change needs a new numbered migration
   (`0005_…`, `0006_…`); never edit a released migration. Upgrades must never require deleting
   the database.
-- **Docs** (`tests/test_docs.py`): relative links in `README.md`, `CHANGELOG.md`, `SECURITY.md`
+- **Docs** (`tests/test_docs.py`): relative links in `README.md`, `CHANGELOG.md`
   and `docs/*.md` must resolve; `docs/ARCHITECTURE.md` must keep the C4 headings
   ("Level 1: System context", "Level 2: Containers", "Level 3: Components") and at least six
   `mermaid` blocks.
@@ -135,7 +136,7 @@ All of these must stay green; never weaken them to get a change through.
   per-person table is off by default (`TEAMPULSE_TEAM_PERSON_BREAKDOWN`); when on, it is
   alphabetical, has no deltas and is not sortable by a number.
 - **People first.** People are the top-level concept; projects are context.
-- Read `VISION.md` §4 (non-goals) and §5 (principles) before proposing features.
+- Read `docs/VISION.md` §4 (non-goals) and §5 (principles) before proposing features.
 
 ## Fake GitLab and demo
 
@@ -188,6 +189,6 @@ contribution calendar use the richer custom tooltip (`bindTooltip`). The browser
 - `docs/ARCHITECTURE.md`: components, rules, sync categories, data model (keep the C4 headings
   and Mermaid diagrams).
 - `docs/features/*.md`: per-feature rules and counting (e.g. `steering-signals.md`).
-- `VISION.md`: amend when a product decision changes scope or principles.
-- `plan.md`: the current implementation plan; `CHANGELOG.md`: release notes.
+- `docs/VISION.md`: amend when a product decision changes scope or principles.
+- `docs/plan.md`: the current implementation plan; `CHANGELOG.md`: release notes.
 - After UI changes, regenerate the screenshots (see above).

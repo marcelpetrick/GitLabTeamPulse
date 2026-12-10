@@ -328,7 +328,7 @@ appended, e.g. `feat(docker): … (v0.1.0)`. See [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Documentation
 
-- [`VISION.md`](VISION.md): full product requirements and acceptance criteria.
+- [`docs/VISION.md`](docs/VISION.md): full product requirements and acceptance criteria.
 - [`AGENTS.md`](AGENTS.md): how to work in this repository (commands, quality gate,
   architecture and frontend rules, release flow), written for AI coding agents and humans alike.
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): C4 architecture overview with Mermaid
@@ -345,7 +345,8 @@ appended, e.g. `feat(docker): … (v0.1.0)`. See [`CHANGELOG.md`](CHANGELOG.md).
   contribution calendar and 3D skyline: counting rule, sync and rendering.
 - [`docs/review-2026-11.md`](docs/review-2026-11.md): the full review of v0.5.2, its twenty
   findings and what was done about each.
-- [`ideas20261015.md`](ideas20261015.md) and [`plan.md`](plan.md): the reviewed feature ideas
-  and the implementation plans from v0.4.0 on.
+- [`docs/ideas20261015.md`](docs/ideas20261015.md) and [`docs/plan.md`](docs/plan.md): the
+  reviewed feature ideas and the implementation plans from v0.4.0 on.
 - [`CHANGELOG.md`](CHANGELOG.md): release history.
-- [`SECURITY.md`](SECURITY.md): how to report vulnerabilities and the deployment assumptions.
+- [`docs/SECURITY.md`](docs/SECURITY.md): how to report vulnerabilities and the deployment
+  assumptions.

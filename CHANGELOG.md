@@ -157,7 +157,7 @@ From a review of the whole code base ([docs/review-2026-11.md](docs/review-2026-
   an unreadable milestone no longer causes a refetch every run; history diagnostics map to
   their own dataset.
 - Docs: [steering signals](docs/features/steering-signals.md), architecture, VISION §43.1,
-  [ideas](ideas20261015.md), [plan](plan.md) and new screenshots.
+  [ideas](docs/ideas20261015.md), [plan](docs/plan.md) and new screenshots.
 
 ## 0.3.2 (2026-10-15): dependency update
 

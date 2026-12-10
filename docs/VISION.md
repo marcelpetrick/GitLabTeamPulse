@@ -1791,7 +1791,7 @@ Implementation can begin without answering these questions.
 - **Scoring:** still a non-goal. Team reports show team totals with deltas; the per-person
   table is optional, alphabetical and has no deltas (`TEAMPULSE_TEAM_PERSON_BREAKDOWN`).
 
-See [`docs/features/steering-signals.md`](docs/features/steering-signals.md).
+See [`docs/features/steering-signals.md`](features/steering-signals.md).
 
 ---
 

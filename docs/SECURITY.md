@@ -22,7 +22,7 @@ GitLab Team Pulse is a prototype for **trusted internal networks** (see
   publishes on `127.0.0.1` only), and put a reverse proxy with TLS and authentication in front
   for wider access.
 - **Use a read-only token.** A `read_api` token is sufficient; never grant `api` (write)
-  scope. See [`docs/GRAPHQL.md`](docs/GRAPHQL.md#permissions).
+  scope. See [`docs/GRAPHQL.md`](GRAPHQL.md#permissions).
 - **Deliver the token as a secret.** Use a Docker secret (`/run/secrets/gitlab_token`) or a
   secret file, not an image layer or a committed `.env`. The token is never written to SQLite,
   logs, API responses or error messages, and it is only sent to the configured GitLab host.
