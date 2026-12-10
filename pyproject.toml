@@ -18,13 +18,13 @@ classifiers = [
 ]
 dependencies = [
     "alembic==1.20.1",
-    "fastapi==0.165.0",
+    "fastapi==0.166.0",
     "gunicorn==27.0.1",
     "httpx==0.29.0",
     "pydantic==2.14.4",
-    "pydantic-settings==2.16.3",
-    "sqlalchemy==2.1.9",
-    "uvicorn==0.54.0",
+    "pydantic-settings==2.16.4",
+    "sqlalchemy==2.1.10",
+    "uvicorn==0.56.0",
     "uvicorn-worker==0.4.0",
 ]
 
@@ -34,9 +34,9 @@ gitlab-team-pulse = "gitlab_team_pulse.cli:main"
 [dependency-groups]
 dev = [
     "build==1.6.1",
-    "httpx2==2.16.2",
+    "httpx2==2.18.1",
     "mypy==2.4.1",
-    "playwright==1.65.2",
+    "playwright==1.65.3",
     "pre-commit==4.7.0",
     "pytest==9.2.0",
     "pytest-asyncio==1.5.0",
