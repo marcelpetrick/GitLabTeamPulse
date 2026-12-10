@@ -160,6 +160,8 @@ stage_migrations() {
 stage_tests() {
     log "Running unit and integration tests with coverage."
     local log_path="${PIPELINE_LOG_DIR}/pytest.log"
+    # A reused --report-dir must not show the previous run's coverage after a failed test run.
+    rm -rf "${PIPELINE_LOG_DIR}/coverage-gate.log" "${PIPELINE_LOG_DIR}/badges"
     if run_logged "${log_path}" uv run pytest -m "not e2e" \
         --cov --cov-report=term-missing --cov-report=html:htmlcov \
         --cov-report="xml:${PIPELINE_LOG_DIR}/coverage.xml" \

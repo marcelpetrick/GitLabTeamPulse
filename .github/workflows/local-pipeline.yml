@@ -59,20 +59,21 @@ jobs:
           path: dist/*
           if-no-files-found: ignore
 
+      # Also after a failed gate: the badges then show the real (red) value, not the last green one.
       - name: Upload coverage badge data
-        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/master'
+        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/master'
         uses: actions/upload-artifact@v7.0.2
         with:
           name: coverage-badges
           path: pipeline-reports/badges/*.json
-          if-no-files-found: error
+          if-no-files-found: ignore
 
   # The README coverage badges read these Shields.io endpoint files from the orphan "badges"
   # branch, so a green run on master never adds commits to master itself.
   publish-badges:
     name: Publish coverage badges
     needs: local-pipeline
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/master' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -82,12 +83,15 @@ jobs:
       cancel-in-progress: false
     steps:
       - name: Download coverage badge data
+        id: download
+        continue-on-error: true  # no badge data when the tests did not get that far
         uses: actions/download-artifact@v8.0.2
         with:
           name: coverage-badges
           path: badges
 
       - name: Push to the badges branch
+        if: steps.download.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
