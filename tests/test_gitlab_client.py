@@ -613,3 +613,37 @@ async def test_timelogs_beyond_the_page_cap_fail_instead_of_truncating(
     start = datetime(2026, 9, 14, tzinfo=UTC)
     with pytest.raises(GitLabResponseError, match="more than 5 pages"):
         await client.get_user_timelogs("alex", start, datetime(2026, 9, 21, tzinfo=UTC))
+
+
+@respx.mock
+async def test_rate_limit_without_retry_after_backs_off(
+    client: GitLabClient, sleeps: Sleeps
+) -> None:
+    respx.get(f"{API}/user").mock(return_value=httpx.Response(429))
+    with pytest.raises(GitLabRateLimitError):
+        await client.current_user()
+    assert len(sleeps.calls) == 2
+    assert all(delay > 0 for delay in sleeps.calls)
+    assert sleeps.calls[1] > sleeps.calls[0] / 2  # exponential backoff, not a server hint
+
+
+@respx.mock
+async def test_an_epic_group_stops_at_the_page_cap(client: GitLabClient) -> None:
+    def answer(request: httpx.Request) -> httpx.Response:
+        cursor = json.loads(request.content)["variables"]["after"]
+        number = 1 if cursor is None else int(cursor) + 1
+        node = {
+            "id": f"gid://gitlab/WorkItem/{number}",
+            "iid": number,
+            "title": "E",
+            "updatedAt": "2026-09-20T10:00:00Z",
+        }
+        info = {"hasNextPage": True, "endCursor": str(number)}
+        return httpx.Response(
+            200, json={"data": {"g0": {"workItems": {"nodes": [node], "pageInfo": info}}}}
+        )
+
+    route = respx.post(f"{BASE}/api/graphql").mock(side_effect=answer)
+    epics = await client.get_epics(["x"], {"a"}, None)
+    assert sorted(e.gitlab_id for e in epics) == [1, 2, 3, 4, 5]  # max_pages=5
+    assert route.call_count == 5

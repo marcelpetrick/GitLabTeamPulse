@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import asyncio
+import functools
+import time
 from pathlib import Path
 
 import pytest
@@ -46,7 +48,12 @@ def open_owner_problems(app: FastAPI) -> list[ErrorRecord]:
 def test_a_second_app_on_the_same_database_does_not_crawl(
     settings: Settings, fake_app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(app_module, "OWNER_RETRY_SECONDS", 3600.0)
+    # The retry interval is a default argument, read when the function is defined: patch the call.
+    monkeypatch.setattr(
+        app_module,
+        "wait_for_ownership",
+        functools.partial(wait_for_ownership, retry_seconds=3600.0),
+    )
     first = create_app(settings, client_factory=fake_client_factory(fake_app))
     second = create_app(settings, client_factory=fake_client_factory(fake_app))
     with TestClient(first):
@@ -88,3 +95,29 @@ async def test_waiting_process_takes_over_when_the_owner_stops(tmp_path: Path) -
     assert taken == [True, True]
     assert waiter.held
     waiter.release()
+
+
+def test_a_waiting_app_takes_over_and_keeps_running_as_owner(
+    settings: Settings, fake_app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        app_module, "wait_for_ownership", functools.partial(wait_for_ownership, retry_seconds=0.02)
+    )
+    first = create_app(settings, client_factory=fake_client_factory(fake_app))
+    second = create_app(settings, client_factory=fake_client_factory(fake_app))
+    owner = TestClient(first)
+    owner.__enter__()
+    with TestClient(second):
+        assert second.state.ctx.scheduler._task is None
+        assert len(open_owner_problems(second)) == 1
+        owner.__exit__(None, None, None)
+        for _ in range(250):
+            if second.state.ctx.scheduler._task is not None:
+                break
+            time.sleep(0.02)
+        assert second.state.ctx.scheduler._task is not None
+        assert open_owner_problems(second) == []
+    # Shut down as the owner: the lock is free again for the next process.
+    after = OwnerLock(lock_path(settings.database_path))
+    assert after.acquire()
+    after.release()

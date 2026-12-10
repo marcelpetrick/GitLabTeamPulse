@@ -2,15 +2,20 @@ from __future__ import annotations
 
 import runpy
 import socket
+from datetime import UTC, datetime
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from fastapi import FastAPI
 
 from gitlab_team_pulse import cli, db
+from gitlab_team_pulse.config import Settings
 
 from .conftest import FAKE_BASE, fake_client_factory
+
+NOW = datetime(2026, 10, 15, 12, tzinfo=UTC)
 
 
 def free_port() -> int:
@@ -201,3 +206,57 @@ def test_refresh_refuses_while_another_process_owns_the_sync(
         assert "owns the background sync" in capsys.readouterr().err
     finally:
         other.release()
+
+
+def test_fake_gitlab_start_gives_up_waiting_after_five_seconds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(cli._ThreadedServer, "run", lambda self, sockets=None: None)
+    waits: list[float] = []
+    monkeypatch.setattr(cli, "time", SimpleNamespace(sleep=waits.append))
+    server = cli.start_fake_gitlab("127.0.0.1", free_port())
+    assert not server.started
+    assert waits == [0.05] * 100
+
+
+async def test_demo_seeding_keeps_an_existing_selection_and_team(
+    settings: Settings, fake_app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from gitlab_team_pulse import store
+    from gitlab_team_pulse.sync import SyncService
+
+    def service(s: Settings, factory: Any) -> SyncService:
+        return SyncService(s, factory, client_factory=fake_client_factory(fake_app))
+
+    monkeypatch.setattr(cli, "SyncService", service)
+
+    def state() -> tuple[set[int], list[str]]:
+        engine = db.make_engine(settings.database_url)
+        try:
+            with db.make_session_factory(engine)() as session:
+                selected = {u.id for u in store.selected_users(session)}
+                return selected, [t.name for t in store.list_teams(session)]
+        finally:
+            engine.dispose()
+
+    def select_only(keep: set[int]) -> None:
+        engine = db.make_engine(settings.database_url)
+        try:
+            with db.make_session_factory(engine)() as session:
+                for user in store.list_users(session):
+                    store.set_selected(session, user.id, user.id in keep, NOW)
+                session.commit()
+        finally:
+            engine.dispose()
+
+    await cli._seed_demo(settings, 3)
+    first, teams = state()
+    assert len(first) == 3
+    assert teams == ["Platform"]
+    mine = {min(first)}
+    select_only(mine)
+    await cli._seed_demo(settings, 3)
+    assert state() == (mine, ["Platform"])  # a demo restart keeps the user's choice
+    select_only(set())
+    await cli._seed_demo(settings, 3)
+    assert state() == (first, ["Platform"])  # people again, but no second sample team

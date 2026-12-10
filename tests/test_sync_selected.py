@@ -739,3 +739,20 @@ async def test_gather_or_cancel_stops_the_sibling_request() -> None:
         return result
 
     assert await gather_or_cancel(value(1), value(2)) == (1, 2)
+
+
+async def test_a_vanished_run_row_does_not_break_the_selected_sync(
+    service: SyncService, session_factory: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from .test_sync_directory import _runs_vanish
+
+    await select_users(service, session_factory, ALEX)
+    _runs_vanish(service, session_factory, monkeypatch)
+    assert await service.sync_selected("scheduled") == "ok"
+    with session_factory() as session:
+        assert store.latest_run(session, "selected") is None
+        state = store.get_state(session, "selected")
+        assert state.status == "ok"
+        assert state.last_attempt_at is None  # the attempt time came from the vanished run
+        assert state.last_success_at == service.clock()
+        assert count(session, WorkItemAssignee, user_id=ALEX) > 0

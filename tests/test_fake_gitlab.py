@@ -175,3 +175,14 @@ async def test_web_pages_do_not_touch_api_state(
     assert unknown.headers["content-type"].startswith("application/json")
     assert (await http.get("/-/fake/state")).json()["down"] is False
     assert (await browser.get("/-/fake/unknown")).status_code == 404
+
+
+async def test_milestone_web_pages(http: httpx.AsyncClient, browser: httpx.AsyncClient) -> None:
+    issues = (await http.get("/api/v4/issues")).json()
+    issue = next(i for i in issues if isinstance(i.get("milestone"), dict))
+    milestone = issue["milestone"]
+    page = await _page(browser, milestone["web_url"])
+    assert f"Milestone <strong>{milestone['title']}</strong>" in page
+    project_path = issue["references"]["full"].split("#")[0]
+    assert f"<code>{project_path}</code>" in page
+    await _page(browser, f"/{project_path}/-/milestones/999999", status=404)

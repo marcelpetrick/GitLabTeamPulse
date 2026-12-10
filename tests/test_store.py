@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from gitlab_team_pulse import store
@@ -89,3 +90,92 @@ def test_runs(session_factory: sessionmaker[Session]) -> None:
         assert latest is not None
         assert latest.id == later.id
         assert run.finished_at == NOW
+
+
+def _users(session: Session, *ids: int) -> None:
+    from gitlab_team_pulse.gitlab.models import GitLabUser
+
+    store.upsert_users(
+        session, [GitLabUser(id=i, username=f"u{i}", name=f"U{i}") for i in ids], NOW
+    )
+
+
+def test_replacing_timelogs_with_an_empty_set_clears_the_window(
+    session_factory: sessionmaker[Session],
+) -> None:
+    from gitlab_team_pulse.gitlab.models import Timelog
+    from gitlab_team_pulse.models import TimelogRecord
+
+    def entry(log_id: int, days_ago: int) -> Timelog:
+        return Timelog(
+            id=log_id,
+            spent_at=NOW - timedelta(days=days_ago),
+            seconds=600,
+            summary=None,
+            project_id=None,
+            project_path=None,
+            target_kind=None,
+            target_iid=None,
+            target_title=None,
+            web_url=None,
+        )
+
+    window_start = NOW - timedelta(days=7)
+    with session_factory() as session:
+        _users(session, 1)
+        store.replace_user_timelogs(session, 1, [entry(1, 1), entry(2, 30)], window_start, NOW)
+        session.commit()
+        store.replace_user_timelogs(session, 1, [], window_start, NOW)
+        session.commit()
+        kept = session.scalars(select(TimelogRecord.id)).all()
+    assert kept == [2]  # only the entry before the window survives
+
+
+def test_apply_outcomes_updates_an_existing_outcome(
+    session_factory: sessionmaker[Session],
+) -> None:
+    from gitlab_team_pulse.gitlab.models import WorkItem
+    from gitlab_team_pulse.models import Outcome
+
+    def merged(title: str) -> WorkItem:
+        return WorkItem(
+            kind="merge_request",
+            gitlab_id=7,
+            iid=7,
+            project_id=None,
+            reference="!7",
+            title=title,
+            state="merged",
+            updated_at=NOW,
+            merged_at=NOW,
+            closed_at=NOW,
+        )
+
+    with session_factory() as session:
+        _users(session, 1)
+        store.apply_outcomes(session, 1, [merged("first")])
+        session.commit()
+        store.apply_outcomes(session, 1, [merged("renamed")])
+        session.commit()
+        outcomes = session.scalars(select(Outcome)).all()
+    assert [(o.gitlab_id, o.title) for o in outcomes] == [(7, "renamed")]
+
+
+def test_team_members_and_scopes_without_a_filter_cover_all_teams(
+    session_factory: sessionmaker[Session],
+) -> None:
+    with session_factory() as session:
+        _users(session, 1, 2, 3)
+        first = store.save_team(
+            session, None, name="A", description="", member_ids=[1, 2], scopes=["b", "a"], now=NOW
+        )
+        second = store.save_team(
+            session, None, name="B", description="", member_ids=[3], scopes=[], now=NOW
+        )
+        session.commit()
+        members = store.team_members(session)
+        scopes = store.team_scopes(session)
+        only_second = store.team_members(session, [second.id])
+    assert {k: sorted(v) for k, v in members.items()} == {first.id: [1, 2], second.id: [3]}
+    assert scopes == {first.id: ["a", "b"]}
+    assert only_second == {second.id: [3]}

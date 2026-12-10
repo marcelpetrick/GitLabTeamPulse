@@ -225,3 +225,32 @@ async def test_stop_waits_for_a_running_cleanup_thread(
     await scheduler.stop()
     assert finished.is_set()  # the thread no longer outlives the scheduler (and the engine)
     assert not scheduler.is_running("cleanup")
+
+
+async def test_a_tick_during_a_running_job_waits_and_stop_cancels_it(
+    service: SyncService,
+    session_factory: sessionmaker[Session],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    started, calls = asyncio.Event(), []
+
+    async def hanging(trigger: str, _users: object = None) -> str:
+        calls.append(trigger)
+        started.set()
+        await asyncio.Event().wait()  # never finishes on its own
+        return "ok"
+
+    monkeypatch.setattr(service, "sync_selected", hanging)
+    scheduler = Scheduler(service)
+    await scheduler.tick()
+    await asyncio.wait_for(started.wait(), 5)
+    scheduler.request_user_sync(3)
+    await scheduler.tick()  # the running job is not doubled; the newly selected person waits
+    assert calls == ["startup"]
+    assert scheduler.refresh_pending
+    await scheduler.stop()
+    assert not scheduler.is_running("selected")
+    assert "job crashed" not in caplog.text  # a cancel is a shutdown, not a crash
+    with session_factory() as session:
+        assert not [e for e in store.list_errors(session) if e.subsystem == "scheduler"]

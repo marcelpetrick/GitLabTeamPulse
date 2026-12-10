@@ -715,3 +715,84 @@ def test_api_never_wakes_the_scheduler(
     monkeypatch.setattr(context.scheduler, "request_user_sync", lambda uid: calls.append("user"))
     assert api.get("/api/meeting-summary").status_code == 200
     assert calls == []
+
+
+def test_only_a_milestone_due_soon_adds_weight(session: Session, cfg: Settings) -> None:
+    alex = user(session, 2, "alex", "Alex")
+    session.add_all(
+        [
+            Milestone(
+                id=7,
+                iid=1,
+                project_id=10,
+                title="Soon",
+                state="active",
+                due_date=TODAY + timedelta(days=5),
+                seen_at=NOW,
+            ),
+            Milestone(
+                id=8,
+                iid=2,
+                project_id=10,
+                title="2027.01",
+                state="active",
+                due_date=TODAY + timedelta(days=60),
+                seen_at=NOW,
+            ),
+        ]
+    )
+    # Finished later, so it would come first on equal weight.
+    work(session, alex, title="Far", milestone="2027.01", milestone_id=8)
+    work(session, alex, title="Undated", milestone="Unknown", milestone_id=None)
+    work(
+        session,
+        alex,
+        title="Near",
+        milestone="Soon",
+        milestone_id=7,
+        finished=NOW - timedelta(days=2),
+    )
+    person = build(session, cfg, [alex])["people"][0]
+    delivered = person["delivered"]
+    assert delivered[0]["title"] == "Near"
+    assert {i["title"]: i["reasons"] for i in delivered} == {
+        "Near": ["milestone Soon"],
+        "Far": ["milestone 2027.01"],
+        "Undated": ["milestone Unknown"],
+    }
+
+
+def test_last_delivery_ignores_reviewed_merge_requests(session: Session, cfg: Settings) -> None:
+    bo = user(session, 6, "bo", "Bo")
+    work(
+        session,
+        bo,
+        relation="reviewer",
+        kind="merge_request",
+        state="merged",
+        title="Someone else's MR",
+        author="mika",
+        finished=NOW - timedelta(days=10),
+    )
+    work(session, bo, title="Own fix", finished=NOW - timedelta(days=15))
+    person = build(session, cfg, [bo])["people"][0]
+    assert person["level"] == "last_delivery"
+    assert person["last_delivery"]["title"] == "Own fix"
+    assert person["last_delivery"]["days_ago"] == 15
+
+
+def test_headline_lists_only_the_facts_that_exist() -> None:
+    base: dict[str, Any] = {
+        "unblocked": {"merged_total": 0, "approvals": 0},
+        "discussion": {"issues_opened": 0, "comments": 0},
+    }
+    merged_only = {**base, "level": "unblocked", "unblocked": {"merged_total": 2, "approvals": 0}}
+    assert meeting.headline(merged_only) == (
+        "No own delivery in GitLab; unblocked others: reviewed 2 MRs that got merged."
+    )
+    opened_only = {
+        **base,
+        "level": "discussion",
+        "discussion": {"issues_opened": 1, "comments": 0},
+    }
+    assert meeting.headline(opened_only) == "Discussion and triage: 1 issue opened."

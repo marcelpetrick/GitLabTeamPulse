@@ -2,12 +2,15 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+import pytest
 from fastapi import FastAPI
+from sqlalchemy import delete
 from sqlalchemy.orm import Session, sessionmaker
 
 from gitlab_team_pulse import store
 from gitlab_team_pulse.config import Settings
 from gitlab_team_pulse.gitlab.client import GitLabClient
+from gitlab_team_pulse.models import SyncRun
 from gitlab_team_pulse.sync import INCOMPLETE_DIRECTORY, SyncService, default_client_factory
 
 from .conftest import Clock, fake_client_factory
@@ -144,3 +147,42 @@ async def test_configured_flag_follows_the_client_without_rereading_the_token(
     assert await service.sync_directory("manual") == "ok"  # e.g. the secret file appeared
     assert gitlab_configured(service.runtime, settings) is True
     await service.aclose()
+
+
+def _runs_vanish(
+    service: SyncService, session_factory: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The run row disappears right after it was started (e.g. a cleanup from another process)."""
+    begin = service._begin
+
+    def begin_then_vanish(kind: str, trigger: str) -> str:
+        run_id = begin(kind, trigger)
+        with session_factory() as session:
+            session.execute(delete(SyncRun))
+            session.commit()
+        return run_id
+
+    monkeypatch.setattr(service, "_begin", begin_then_vanish)
+
+
+async def test_a_vanished_run_row_does_not_break_the_directory_sync(
+    service: SyncService,
+    session_factory: sessionmaker[Session],
+    fake_app: FastAPI,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _runs_vanish(service, session_factory, monkeypatch)
+    assert await service.sync_directory("startup") == "ok"
+    with session_factory() as session:
+        assert store.user_counts(session)[0] == 32
+        assert store.get_state(session, "directory").status == "ok"
+        assert store.latest_run(session, "directory") is None
+        assert store.users_version(session) == 1
+    fake_app.state.down = True
+    assert await service.sync_directory("scheduled") == "error"
+    with session_factory() as session:
+        assert store.get_state(session, "directory").status == "error"
+        assert store.unresolved_error_count(session) == 1
+        assert store.latest_run(session, "directory") is None
+        assert store.users_version(session) == 2
+    assert service.runtime.running == set()

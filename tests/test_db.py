@@ -122,3 +122,12 @@ def test_head_revision_is_parsed_once(monkeypatch: pytest.MonkeyPatch) -> None:
     assert db.head_revision() == db.head_revision()
     assert len(calls) == 1
     db.head_revision.cache_clear()
+
+
+def test_in_memory_database_needs_no_directory(tmp_path: Path) -> None:
+    eng = make_engine("sqlite:///:memory:")
+    try:
+        assert ping(eng)
+        assert not (Path.cwd() / ":memory:").exists()
+    finally:
+        eng.dispose()

@@ -305,6 +305,18 @@ def test_person_breakdown_is_alphabetical_facts(
     settings = settings.model_copy(update={"team_person_breakdown": True})
     with session_factory() as session:  # type: ignore[operator]
         team_id = seed(session, settings)
+        # Out of scope (tools/cli) and out of the period: neither counts for anyone.
+        session.add_all(
+            [
+                ActivityDaily(
+                    user_id=ALEX, day=date(2026, 10, 2), project_id=3, metric="mr_approved", value=5
+                ),
+                ActivityDaily(
+                    user_id=SAM, day=date(2026, 8, 3), project_id=2, metric="mr_commented", value=7
+                ),
+            ]
+        )
+        session.commit()
         report = teams.TeamReporter(session, settings, NOW).report(team_id, "month", 0)
     assert report is not None
     people = report["people"]
@@ -396,3 +408,18 @@ def test_quartiles() -> None:
     }
     assert teams._duration(5400) == "1h 30m"
     assert teams._duration(600) == "10m"
+
+
+def test_digest_of_an_empty_week_has_no_empty_sections(
+    session_factory: object, settings: Settings
+) -> None:
+    now = datetime(2026, 11, 17, 9, tzinfo=UTC)  # the week before holds no facts
+    with session_factory() as session:  # type: ignore[operator]
+        team_id = seed(session, settings)
+        result = teams.digest(session, settings, now, team_id)
+    assert result is not None
+    markdown = result["markdown"]
+    assert "- Logged time: **0m**" in markdown
+    assert "Merge requests merged: **0**" in markdown
+    for heading in ("### Time per project", "### Merged", "### Closed issues"):
+        assert heading not in markdown

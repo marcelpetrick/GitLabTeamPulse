@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from gitlab_team_pulse import dashboard, retention, store
+from gitlab_team_pulse.config import Settings
 from gitlab_team_pulse.gitlab.models import ActivityEvent, counts_as_contribution, parse_event
 from gitlab_team_pulse.models import ContributionDay
 from gitlab_team_pulse.sync import SyncService, contribution_grid_start
@@ -306,3 +307,32 @@ def test_empty_calendar_payload(session_factory: sessionmaker[Session], settings
     assert calendar["total"] == 0
     assert calendar["busiest"] is None
     assert calendar["freshness"]["status"] == "never"
+
+
+def test_days_after_today_are_left_out_of_the_calendar(
+    session_factory: sessionmaker[Session], settings: Settings
+) -> None:
+    from gitlab_team_pulse.models import User
+    from gitlab_team_pulse.sync import RuntimeState
+
+    now = datetime(2026, 9, 25, 12, tzinfo=UTC)
+    today = now.date()
+    with session_factory() as session:
+        session.add(
+            User(id=9, username="z", name="Z", selected=True, first_seen_at=now, last_seen_at=now)
+        )
+        session.flush()
+        session.add_all(
+            [
+                ContributionDay(user_id=9, day=today, count=2),
+                # Stored under a timezone further east than the one configured now.
+                ContributionDay(user_id=9, day=today + timedelta(days=1), count=5),
+            ]
+        )
+        session.commit()
+        reader = dashboard.DashboardReader(session, settings, RuntimeState(), now)
+        calendar = reader.cards(store.selected_users(session))[0]["contributions"]
+    assert calendar["end"] == today
+    assert calendar["counts"][-1] == 2
+    assert calendar["total"] == 2
+    assert calendar["busiest"] == {"date": today, "count": 2}

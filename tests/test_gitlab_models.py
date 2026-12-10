@@ -342,3 +342,9 @@ def test_parse_epic() -> None:
     assert closed.labels == ()
     with pytest.raises(GitLabResponseError):
         guarded("epic", parse_epic, {"id": "x", "iid": 1, "title": "t", "updatedAt": ""})
+
+
+@pytest.mark.parametrize(("value", "expected"), [("90", 90), (-5, 0), ("soon", 0), ([1], 0)])
+def test_time_stats_are_non_negative_seconds(value: object, expected: int) -> None:
+    item = parse_work_item({**ISSUE, "time_stats": {"time_estimate": value}}, "issue", "assignee")
+    assert item.time_estimate == expected

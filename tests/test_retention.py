@@ -9,6 +9,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
 from gitlab_team_pulse import retention, store
+from gitlab_team_pulse.config import Settings
 from gitlab_team_pulse.fake_gitlab import add_event
 from gitlab_team_pulse.models import (
     ActivityEventRecord,
@@ -231,3 +232,56 @@ def test_a_busy_vacuum_does_not_fail_a_committed_cleanup(
     assert service.cleanup() == "ok"
     with session_factory() as session:
         assert store.unresolved_error_count(session) == 0
+
+
+async def test_a_deselected_team_member_keeps_a_fresh_dashboard_cache(
+    service: SyncService, session_factory: sessionmaker[Session], clock: Clock
+) -> None:
+    await prepare(service, session_factory, ALEX)
+    with session_factory() as session:
+        store.set_selected(session, ALEX, False, clock.now)
+        store.save_team(
+            session, None, name="T", description="", member_ids=[ALEX], scopes=[], now=clock.now
+        )
+        session.commit()
+        events = count(session, ActivityEventRecord, user_id=ALEX)
+        stats = retention.cleanup(session, service.settings, clock.now)
+        session.commit()
+        assert stats.events == 0
+        assert count(session, ActivityEventRecord, user_id=ALEX) == events > 0
+    clock.advance(hours=25)
+    with session_factory() as session:
+        retention.cleanup(session, service.settings, clock.now)
+        session.commit()
+        assert count(session, ActivityEventRecord, user_id=ALEX) == 0
+
+
+def test_a_selected_user_without_activity_or_timelog_state_is_left_alone(
+    session_factory: sessionmaker[Session], settings: Settings, clock: Clock
+) -> None:
+    from gitlab_team_pulse.gitlab.models import GitLabUser
+
+    with session_factory() as session:
+        store.upsert_users(session, [GitLabUser(id=ALEX, username="alex", name="Alex")], clock.now)
+        store.set_selected(session, ALEX, True, clock.now)
+        state = store.get_state(session, "work", ALEX)
+        store.mark_attempt(state, clock.now, "run")
+        store.mark_success(state, clock.now)
+        session.commit()
+        stats = retention.cleanup(session, settings, clock.now)
+        session.commit()
+        assert stats.kept_last_known_good == []
+        assert (stats.events, stats.timelogs) == (0, 0)
+        assert count(session, SyncState, user_id=ALEX) == 1
+
+
+def test_cleanup_on_a_connection_bound_session_skips_the_vacuum(
+    settings: Settings, engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def never(*_args: object) -> bool:
+        raise AssertionError("VACUUM needs the engine, not a connection")
+
+    monkeypatch.setattr(retention, "vacuum_if_needed", never)
+    with engine.connect() as connection:
+        service = SyncService(settings, sessionmaker(bind=connection, expire_on_commit=False))
+        assert service.cleanup() == "ok"
