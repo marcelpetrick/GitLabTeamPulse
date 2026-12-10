@@ -141,6 +141,26 @@ def test_selection_change_never_shows_the_outdated_dashboard(page: Page, stack: 
     assert page.evaluate("performance.getEntriesByType('navigation').length") == 1
 
 
+def test_failed_reload_after_a_selection_change_keeps_the_last_data(
+    page: Page, stack: LiveStack
+) -> None:
+    select_alex(page, stack)
+    page.click("#tab-dashboard")
+    alex = page.locator(f'article.card[data-user-id="{ALEX}"]')
+    expect(alex).to_be_visible()
+    page.click("#tab-people")
+    page.fill("#people-filter", "")
+    page.check("#select-5")
+    expect(page.locator("#tab-people-count")).to_have_text("2")
+    page.route("**/api/dashboard", lambda route: route.abort())
+    page.click("#tab-dashboard")
+    # Better the last known data than an endless loading state; the next poll tries again.
+    expect(alex).to_be_visible()
+    expect(page.locator("#view-dashboard .skeleton")).to_have_count(0)
+    page.unroute("**/api/dashboard")
+    expect(page.locator('article.card[data-user-id="5"]')).to_be_visible(timeout=30000)
+
+
 def test_outage_marks_stale_error_and_keeps_data(page: Page, stack: LiveStack) -> None:
     select_alex(page, stack)
     page.click("#tab-dashboard")

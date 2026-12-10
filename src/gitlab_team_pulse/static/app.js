@@ -123,9 +123,15 @@ class App {
     document.title = `${TITLES[view]} · GitLab Team Pulse`;
     // After a selection change the cached dashboard shows the previous people: show the loading
     // state instead until the fresh payload arrives, never the outdated selection.
-    if (view === "dashboard" && this.loadedVersion.dashboard === -1) this.dashboard = null;
+    const outdated = view === "dashboard" && this.loadedVersion.dashboard === -1 ? this.dashboard : null;
+    if (outdated) this.dashboard = null;
     this.renderView();
     await this.loadViewData();
+    if (outdated && !this.dashboard) {
+      // The reload failed: the last known data beats an endless skeleton (the next poll retries).
+      this.dashboard = outdated;
+      if (this.view === "dashboard") this.renderView();
+    }
   }
 
   renderView() {
