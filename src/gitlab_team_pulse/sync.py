@@ -818,9 +818,6 @@ class SyncService:
             interval = timedelta(minutes=self.settings.contributions_refresh_minutes)
             return now >= state.last_attempt_at + interval
 
-    def contributions_due(self, user_id: int, now: datetime) -> bool:
-        return self.history_due("contributions", user_id, now)
-
     def milestones_due(self, now: datetime) -> bool:
         return self.settings.milestones_max > 0 and self.history_due("milestones", None, now)
 
