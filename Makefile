@@ -12,8 +12,9 @@ run:  ## serve the dashboard (needs TEAMPULSE_GITLAB_URL and a token)
 demo:  ## serve the dashboard against the built-in fake GitLab
 	uv run gitlab-team-pulse demo
 
-test:  ## unit + integration tests with the 95% coverage gate
-	uv run pytest --cov --cov-report=term-missing --cov-fail-under=95
+test:  ## unit + integration tests; line and branch coverage gates of 99% each
+	uv run pytest --cov --cov-report=term-missing --cov-report=xml:coverage.xml
+	uv run python tools/coverage_gate.py coverage.xml
 
 e2e:  ## browser end-to-end tests (Playwright/Chromium)
 	uv run playwright install chromium

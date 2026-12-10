@@ -13,7 +13,7 @@ OPEN_REPORTS=true
 REPORT_DIR=""
 PIPELINE_LOG_DIR=""
 REMOVE_PIPELINE_LOG_DIR=true
-COVERAGE_MIN=95
+COVERAGE_MIN=99  # line and branch coverage, each on its own (tools/coverage_gate.py)
 IMAGE_TAG="gitlab-team-pulse:pipeline"
 
 declare -a SUMMARY_LINES=()
@@ -29,7 +29,7 @@ Stages:
    3. Ruff format check
    4. mypy (strict)
    5. Migration check: fresh SQLite database migrated through the CLI
-   6. Unit + integration tests with coverage (gate: ${COVERAGE_MIN}%), JUnit XML, htmlcov/
+   6. Unit + integration tests; line and branch coverage gates (${COVERAGE_MIN}% each), JUnit XML, htmlcov/
    7. Browser end-to-end tests (Playwright/Chromium)         --noE2E to skip
    8. Build sdist and wheel
    9. Install the wheel into a clean venv; import, CLI and HTTP smoke test (demo mode)
@@ -38,12 +38,11 @@ Stages:
   12. Launch the demo dashboard once                          --noRun to skip
   13. Print a stage-by-stage summary
 
---report-dir keeps logs, junit.xml, coverage.xml and summary.txt; otherwise they are temporary.
+--report-dir keeps logs, junit.xml, coverage.xml, badges/ and summary.txt; otherwise they are temporary.
 EOF
 }
 
 log() { printf '\033[1;34m[INFO]\033[0m %s\n' "$*"; }
-warn() { printf '\033[1;33m[WARN]\033[0m %s\n' "$*" >&2; }
 error() { printf '\033[1;31m[ERROR]\033[0m %s\n' "$*" >&2; }
 
 mark() {
@@ -165,15 +164,19 @@ stage_tests() {
         --cov --cov-report=term-missing --cov-report=html:htmlcov \
         --cov-report="xml:${PIPELINE_LOG_DIR}/coverage.xml" \
         --cov-fail-under="${COVERAGE_MIN}" \
-        --junitxml="${PIPELINE_LOG_DIR}/junit.xml"; then
+        --junitxml="${PIPELINE_LOG_DIR}/junit.xml" \
+        && run_logged "${PIPELINE_LOG_DIR}/coverage-gate.log" uv run python tools/coverage_gate.py \
+            "${PIPELINE_LOG_DIR}/coverage.xml" --min-line "${COVERAGE_MIN}" \
+            --min-branch "${COVERAGE_MIN}" --badges "${PIPELINE_LOG_DIR}/badges"; then
         local status="PASS"
     else
         local status="FAIL"
     fi
     local coverage result
-    coverage="$(grep -Eo 'Total coverage: [0-9.]+%' "${log_path}" | tail -n1 | cut -d' ' -f3)"
+    coverage="$(grep -Eo '^(line|branch) coverage [0-9.]+%' "${PIPELINE_LOG_DIR}/coverage-gate.log" 2>/dev/null \
+        | sed -E 's/ coverage / /' | paste -sd ',' - | sed 's/,/, /')"
     result="$(grep -E '^=+ .*(passed|failed).* =+$' "${log_path}" | tail -n1 | tr -d '=' | xargs)"
-    mark "Tests+Coverage" "${status}" "${coverage:-n/a} coverage (gate ${COVERAGE_MIN}%); ${result}"
+    mark "Tests+Coverage" "${status}" "${coverage:-n/a} (gate ${COVERAGE_MIN}% each); ${result}"
 }
 
 stage_e2e() {

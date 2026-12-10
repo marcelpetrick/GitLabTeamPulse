@@ -42,7 +42,7 @@ the saved theme before first paint), `favicon.svg` and `js/`: `api.js`
 `statusbar.js`, `about.js`, `meeting.js` (meeting summary dialog), `format.js`, `ui.js`.
 
 Other places: `tests/` (unit and integration; `tests/e2e/` for Playwright), `tools/`
-(`bump_version.py`, `screenshots.py`), `docs/`, `VISION.md`, `plan.md`, `CHANGELOG.md`.
+(`bump_version.py`, `screenshots.py`, `coverage_gate.py`), `docs/`, `VISION.md`, `plan.md`, `CHANGELOG.md`.
 
 ## Setup and commands
 
@@ -50,7 +50,7 @@ Use `uv` for everything (`uv sync`, `uv run …`); do not use pip or a hand-made
 
 ```bash
 make install     # uv sync --locked
-make test        # pytest with coverage, gate 95%
+make test        # pytest with coverage, line and branch gates of 99% each
 make e2e         # Playwright/Chromium browser tests (pytest -m e2e)
 make lint        # ruff check + ruff format --check
 make typecheck   # strict mypy over src/
@@ -73,7 +73,8 @@ All of these must stay green; never weaken them to get a change through.
 
 - **Ruff** lint and format (line length 100, rule set in `pyproject.toml`).
 - **mypy strict** over `src/` with the pydantic plugin.
-- **pytest with a 95% coverage gate** (branch coverage). It is about 99% now; keep it there
+- **pytest with line and branch coverage gates of 99% each**, checked separately by
+  `tools/coverage_gate.py` (CI publishes both to the README badges). Both are 100% now; keep them there
   and add tests with every change. Warnings are errors (`filterwarnings = ["error"]`).
 - **Playwright E2E** in `tests/e2e/` against real HTTP servers (fake GitLab + app).
 - **Migration drift** (`tests/test_db.py::test_models_and_migrations_do_not_drift`): models

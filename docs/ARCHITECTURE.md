@@ -442,4 +442,4 @@ flowchart LR
 | Bounded concurrency and retries | Semaphore, exponential backoff with jitter, `Retry-After` | `tests/test_gitlab_client.py` |
 | Secrets never leak | `SecretStr`, log redaction, same-host pagination | `tests/test_api.py::test_token_never_leaks`, Docker smoke test |
 | UI behaviour | Plain ES modules, polling on version counters | Playwright suite in `tests/e2e/` |
-| Maintainability | Strict mypy, Ruff, 95 % coverage gate, Alembic drift check | `localPipeline.sh` in CI |
+| Maintainability | Strict mypy, Ruff, line and branch coverage gates of 99 % each, Alembic drift check | `localPipeline.sh` in CI |

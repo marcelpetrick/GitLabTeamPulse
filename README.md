@@ -7,7 +7,8 @@
 [![License: GPL v3 or later](https://img.shields.io/badge/license-GPLv3%20or%20later-blue.svg)](LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776ab.svg)](https://www.python.org/)
 [![FastAPI 0.166.0](https://img.shields.io/badge/FastAPI-0.166.0-009688.svg)](https://fastapi.tiangolo.com/)
-[![Coverage: 99%](https://img.shields.io/badge/coverage-99%25-brightgreen.svg)](pyproject.toml)
+[![Line coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fmarcelpetrick%2FGitLabTeamPulse%2Fbadges%2Fcoverage-lines.json)](https://github.com/marcelpetrick/GitLabTeamPulse/actions/workflows/local-pipeline.yml?query=branch%3Amaster)
+[![Branch coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fmarcelpetrick%2FGitLabTeamPulse%2Fbadges%2Fcoverage-branches.json)](https://github.com/marcelpetrick/GitLabTeamPulse/actions/workflows/local-pipeline.yml?query=branch%3Amaster)
 [![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-fe5196.svg)](https://www.conventionalcommits.org/)
 
 A people-centric dashboard for a **self-managed GitLab** instance. Pick a handful of GitLab
@@ -296,7 +297,7 @@ with REST is explained in [`docs/GRAPHQL.md`](docs/GRAPHQL.md).
 
 ```bash
 make install     # uv sync --locked
-make test        # unit + integration tests, coverage gate 95%
+make test        # unit + integration tests, line and branch coverage gates of 99% each
 make e2e         # Playwright/Chromium browser tests against real HTTP servers
 make lint typecheck format
 make run         # serve against your GitLab (reads .env from the working directory)
