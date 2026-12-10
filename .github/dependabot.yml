@@ -16,3 +16,7 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # Stay on Python 3.14 for now (decided 2026-10-15); 3.14 patch images still come through.
+      - dependency-name: python
+        versions: [">=3.15"]
