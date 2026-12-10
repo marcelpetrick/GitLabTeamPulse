@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 
 import pytest
-from playwright.sync_api import Browser, Page, expect
+from playwright.sync_api import Browser, Page, Route, expect
 
 from .conftest import LiveStack
 
@@ -101,6 +101,44 @@ def test_new_activity_appears_without_reload(page: Page, stack: LiveStack) -> No
     )
     assert page.evaluate("performance.getEntriesByType('navigation').length") == 1
     assert before is not None
+
+
+def test_selection_change_never_shows_the_outdated_dashboard(page: Page, stack: LiveStack) -> None:
+    other = 5
+    select_alex(page, stack)
+    page.click("#tab-dashboard")
+    expect(page.locator(f'article.card[data-user-id="{ALEX}"]')).to_be_visible()
+
+    page.click("#tab-people")
+    page.fill("#people-filter", "")
+    held: list[Route] = []
+    released = False
+
+    def hold(route: Route) -> None:  # keep the reload pending to look at the view meanwhile
+        if released:
+            route.continue_()
+        else:
+            held.append(route)
+
+    page.route("**/api/dashboard", hold)
+    page.check(f"#select-{other}")
+    expect(page.locator("#tab-people-count")).to_have_text("2")
+    page.click("#tab-dashboard")
+    for _ in range(50):
+        if held:
+            break
+        page.wait_for_timeout(100)
+    assert held, "switching to the dashboard after a selection change must reload it"
+    # While the fresh payload is pending, the previous selection is not shown as current.
+    expect(page.locator("#view-dashboard article.card[data-user-id]")).to_have_count(0)
+    expect(page.locator("#view-dashboard .skeleton").first).to_be_attached()
+
+    released = True
+    for route in held:
+        route.continue_()
+    expect(page.locator(f'article.card[data-user-id="{other}"]')).to_be_visible()
+    expect(page.locator(f'article.card[data-user-id="{ALEX}"]')).to_be_visible()
+    assert page.evaluate("performance.getEntriesByType('navigation').length") == 1
 
 
 def test_outage_marks_stale_error_and_keeps_data(page: Page, stack: LiveStack) -> None:
