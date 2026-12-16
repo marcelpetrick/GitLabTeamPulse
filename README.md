@@ -315,6 +315,10 @@ a summary. The GitHub Actions workflow and [`.gitlab-ci.yml`](.gitlab-ci.yml) ru
 script. `Docker Image` publishes to GHCR after an end-to-end container smoke test that covers a
 Docker secret, a fake GitLab and a restart with a persistent volume.
 
+GitHub runs independent 100% Python line and branch coverage checks on the integration branch
+and version tags. The mutation testing experiment is paused and outside the release gates. See
+[mutation testing results](docs/mutation-testing-handoff.md).
+
 Tests never need a live GitLab. They cover normalization, pagination, retries and rate
 limits, freshness, retention, last-known-good behaviour (including the VISION §37.3 outage
 scenario), migrations and drift, the API, the CLI and the browser flows from VISION §37.4.

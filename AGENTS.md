@@ -77,7 +77,8 @@ All of these must stay green; never weaken them to get a change through.
 - **pytest with line and branch coverage gates of 100% each**, checked separately by
   `tools/coverage_gate.py` (CI publishes both to the README badges). Run the same gates on pushes to
   the integration branch and release tags. Add tests with every change. Warnings are errors
-  (`filterwarnings = ["error"]`).
+  (`filterwarnings = ["error"]`). Mutation testing is outside the release gates until the
+  maintainer explicitly reinstates it. See [mutation testing results](docs/mutation-testing-handoff.md).
 - **Playwright E2E** in `tests/e2e/` against real HTTP servers (fake GitLab + app).
 - **Migration drift** (`tests/test_db.py::test_models_and_migrations_do_not_drift`): models
   must match the Alembic migrations. Every schema change needs a new numbered migration
