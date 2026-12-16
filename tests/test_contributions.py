@@ -93,8 +93,22 @@ async def test_backfill_matches_gitlab_counting(
     service: SyncService, session_factory: sessionmaker[Session], fake_app: FastAPI, clock: Clock
 ) -> None:
     await select_alex(service, session_factory)
-    assert await service.sync_selected("scheduled") == "ok"
     start = service.contribution_window_start(clock.now)
+    # The GitLab query starts two days before the local window. Its response can
+    # include an event from the previous day, which must stay outside the calendar.
+    previous_day = start - timedelta(days=1)
+    data = fake_app.state.data
+    data.events.append(
+        {
+            "id": data.next_event_id,
+            "author_id": ALEX,
+            "action_name": "opened",
+            "target_type": "Issue",
+            "created_at": service.local_midnight(previous_day).isoformat(),
+        }
+    )
+    data.next_event_id += 1
+    assert await service.sync_selected("scheduled") == "ok"
     expected = expected_counts(fake_app, start)
     assert len(expected) > 100  # a year of history, not just the last week
     assert stored(session_factory) == expected

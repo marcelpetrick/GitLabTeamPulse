@@ -2,11 +2,15 @@
 
 ## Product Vision and Prototype Requirements
 
-**Document status:** Consolidated prototype vision after requirements discovery  
+The product principles and prototype requirements below record the project's original scope.
+
 **Primary implementation language:** Python  
 **Target environment:** Internal/on-premise deployment  
 **Primary source system:** Self-managed GitLab  
 **Prototype database:** SQLite, persistent and schema-versioned
+
+For current installation steps, defaults and API routes, see the [README](../README.md). For the
+implemented design, see the [architecture](ARCHITECTURE.md).
 
 ---
 
@@ -1341,22 +1345,18 @@ The prototype should support both developer-friendly package execution and conta
 
 ### 33.1 Python package
 
-Use `pyproject.toml` and expose a CLI entry point such as:
+The installed `gitlab-team-pulse` CLI exposes the following commands:
 
 ```text
-gitlab-teamboard
+gitlab-team-pulse serve
+gitlab-team-pulse migrate
+gitlab-team-pulse refresh
+gitlab-team-pulse doctor
+gitlab-team-pulse demo
+gitlab-team-pulse fake-gitlab
 ```
 
-Potential commands:
-
-```text
-gitlab-teamboard serve
-gitlab-teamboard migrate
-gitlab-teamboard refresh
-gitlab-teamboard doctor
-```
-
-The package should be installable with `pipx` for simple internal/local execution.
+Installation options are in the [README](../README.md#run-it-against-your-gitlab).
 
 ### 33.2 Docker image
 
@@ -1440,25 +1440,17 @@ chore(db): add timelog indexes
 
 ### 36.1 GitLab CI
 
-GitLab CI is the primary pipeline for the repository.
-
-The initial pipeline should include:
-
-1. dependency/install validation;
-2. Ruff lint/format check;
-3. type check;
-4. unit tests;
-5. integration tests using mocked GitLab responses;
-6. migration test from an empty database;
-7. migration upgrade test from representative prior schema versions once they exist;
-8. Python package build;
-9. Docker image build where the runner environment permits.
+[GitLab CI](../.gitlab-ci.yml) runs `localPipeline.sh` for lint, type checks, migrations,
+unit and integration tests, independent 100% Python line and branch coverage, browser tests,
+package build and an installed-wheel smoke test. Its separate image job builds and pushes
+the Docker image on the default branch and tags.
 
 ### 36.2 GitHub Actions
 
-A GitHub Actions workflow may mirror the same validation if the repository is mirrored to GitHub.
-
-It should call the same underlying project commands rather than duplicate logic.
+The [Local Pipeline workflow](../.github/workflows/local-pipeline.yml) runs the same script
+on pull requests, integration branch pushes and version tags. The
+[Docker Image workflow](../.github/workflows/docker.yml) smoke-tests the container and
+publishes amd64 and arm64 images on integration branch and version tag pushes.
 
 ---
 

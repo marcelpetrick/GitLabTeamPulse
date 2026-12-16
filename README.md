@@ -105,8 +105,8 @@ diagnostics drawer (screenshot above).
   project and which projects depend on a single person, and copies last week as Markdown.
   Totals are team-level; a per-person table is optional
   ([details](docs/features/steering-signals.md)).
-- **Facts only**: time comes from GitLab timelogs (one
-  [GraphQL query](docs/GRAPHQL.md#1-timelogs-actual-logged-time) per user), never estimated. Nothing is scored, and
+- **Facts only**: time comes from GitLab timelogs fetched
+  [per user via GraphQL](docs/GRAPHQL.md#1-timelogs-actual-logged-time). Nothing is scored, and
   there is no hard-coded 40-hour judgment. A week with no logged time is simply highlighted.
 - **Cached first**: the browser reads only the local SQLite cache and polls a compact
   `/api/status` for a `data_version` change. GitLab is crawled in the background: selected
@@ -117,8 +117,9 @@ diagnostics drawer (screenshot above).
 - **Explicit freshness**: exact timestamps plus "10 seconds ago" for everything. It
   distinguishes fresh, refreshing, stale, error and never-synced states, per user and per
   dataset (work, activity, timelogs fail independently).
-- **Low GitLab load**: detailed crawling only for selected users, project metadata only on
-  demand, incremental activity sync, bounded concurrency, and retries with backoff and jitter.
+- **Low GitLab load**: selected users get detailed syncs. Team members outside the selection
+  get history only, within the configured limit. Project metadata is fetched on demand, and
+  incremental activity sync, bounded concurrency and retries with backoff limit traffic.
   Authentication errors fail fast.
 - **Self-explaining UI**: every button, filter, number, badge and column header has a tooltip
   that says what it is, how it is counted and what clicking does (enforced by a browser test).
@@ -131,7 +132,7 @@ diagnostics drawer (screenshot above).
 ## Quick start: try it without a GitLab
 
 ```bash
-uv sync
+uv sync --locked
 uv run gitlab-team-pulse demo        # http://127.0.0.1:8000, backed by a built-in fake GitLab
 ```
 
@@ -139,24 +140,26 @@ The demo starts a deterministic fake GitLab API (32 accounts, 6 projects, work, 
 timelogs), pre-selects four people and serves the dashboard. With Docker:
 
 ```bash
-docker run --rm -p 8000:8000 ghcr.io/marcelpetrick/gitlabteampulse:latest demo --host 0.0.0.0
+docker run --rm -p 127.0.0.1:8000:8000 ghcr.io/marcelpetrick/gitlabteampulse:latest demo --host 0.0.0.0
 ```
 
 ## Run it against your GitLab
 
 **TL;DR**
 
-1. In GitLab: **avatar → Edit profile → Access tokens → Add new token**
-   (`https://<your-gitlab>/-/user_settings/personal_access_tokens`). Tick only the
-   **`read_api`** scope, then copy the `glpat-…` token.
+1. In GitLab, open **Edit profile → Access → Personal access tokens**. Choose **Generate
+   token → Legacy token** where available, select only **`read_api`**, and copy the token.
+   [GitLab token instructions](https://docs.gitlab.com/user/profile/personal_access_tokens/#create-a-personal-access-token)
 2. In a terminal:
 
 ```bash
 git clone https://github.com/marcelpetrick/GitLabTeamPulse.git && cd GitLabTeamPulse
-uv sync
-export TEAMPULSE_GITLAB_URL=https://gitlab.example.com                              # base URL, no trailing path
-read -rs "TEAMPULSE_GITLAB_TOKEN?GitLab token: " && export TEAMPULSE_GITLAB_TOKEN   # zsh; bash: read -rsp "GitLab token: " TEAMPULSE_GITLAB_TOKEN && export TEAMPULSE_GITLAB_TOKEN
-export TEAMPULSE_TIMEZONE=Europe/Berlin                                             # optional: calendar days in local time
+uv sync --locked
+export TEAMPULSE_GITLAB_URL=https://gitlab.example.com
+printf 'GitLab token: ' >&2
+IFS= read -rs TEAMPULSE_GITLAB_TOKEN && export TEAMPULSE_GITLAB_TOKEN
+printf '\n' >&2
+export TEAMPULSE_TIMEZONE=Europe/Berlin  # optional, defaults to UTC
 uv run gitlab-team-pulse doctor   # checks URL, token, admin rights and the timelogs query
 uv run gitlab-team-pulse serve    # open http://127.0.0.1:8000
 ```
@@ -177,12 +180,16 @@ uv run gitlab-team-pulse serve    # open http://127.0.0.1:8000
 
   ```bash
   mkdir -p ~/.config/gitlab-team-pulse
-  ( umask 077; read -rs "t?GitLab token: "; printf '%s' "$t" > ~/.config/gitlab-team-pulse/token )
+  printf 'GitLab token: ' >&2
+  ( umask 077; IFS= read -rs token && test -n "$token" &&
+    printf '%s\n' "$token" > ~/.config/gitlab-team-pulse/token )
+  printf '\n' >&2
   export TEAMPULSE_GITLAB_TOKEN_FILE=~/.config/gitlab-team-pulse/token
   ```
 
 - **Troubleshooting `doctor`:**
   - *Redirected (301/302):* the URL scheme, host or path is off.
+  - *Unauthorized (401):* check the token and its expiry, then retry with a valid `read_api` token.
   - *Certificate error:* set `TEAMPULSE_GITLAB_CA_BUNDLE=/path/to/company-ca.pem`.
   - *Timelogs unavailable:* the account lacks the rights; everything else still works.
 - **State:** stored in `~/.local/share/gitlab-team-pulse/teampulse.db`, so the selection and
@@ -193,12 +200,22 @@ uv run gitlab-team-pulse serve    # open http://127.0.0.1:8000
 ### Docker / Compose (recommended for servers)
 
 ```bash
-mkdir -p secrets && printf '%s' 'glpat-...' > secrets/gitlab_token && chmod 600 secrets/gitlab_token
-TEAMPULSE_GITLAB_URL=https://gitlab.example.com docker compose up -d
+printf 'GitLab token: ' >&2
+if ( umask 077; install -d -m 700 secrets &&
+  IFS= read -rs token && test -n "$token" &&
+  printf '%s\n' "$token" > secrets/gitlab_token &&
+  chmod 644 secrets/gitlab_token ); then
+  printf '\n' >&2
+  TEAMPULSE_GITLAB_URL=https://gitlab.example.com docker compose up -d
+fi
 ```
 
 [`compose.yaml`](compose.yaml) mounts the token as a Docker secret (`/run/secrets/gitlab_token`,
-read automatically) and keeps SQLite on the `teampulse-data` volume. The container:
+read automatically) and keeps SQLite on the `teampulse-data` volume. Keep the host directory
+at mode `0700` to restrict access to the token. Compose bind-mounts the file, so the file
+itself needs to be readable by the container's user. [Docker's Compose secret permissions](https://docs.docker.com/reference/compose-file/services/#secrets)
+
+The container:
 
 - runs as the non-root user `teampulse` (uid 10001) with `/data` at mode 0700;
 - applies migrations as an explicit startup step, then runs Gunicorn with exactly **one**
@@ -206,7 +223,9 @@ read automatically) and keeps SQLite on the `teampulse-data` volume. The contain
 - logs human-readable lines to stdout and exposes a `HEALTHCHECK` on `/api/health`.
 
 Images are published to `ghcr.io/marcelpetrick/gitlabteampulse` for `linux/amd64` and
-`linux/arm64`, tagged `latest`, `<version>`, `vX.Y` tags and `sha-<commit>`.
+`linux/arm64`. The default branch publishes `latest` and the package version as tags.
+Release tags publish the full version and its major-minor alias, for example `0.5.11` and
+`0.5`. Published builds also have a `sha-<short-commit>` tag.
 
 ### Configuration
 
@@ -239,12 +258,12 @@ directory; for another file use `uv run --env-file path/to/file.env gitlab-team-
 | `TEAMPULSE_RETENTION_HOURS` / `TEAMPULSE_ERROR_RETENTION_DAYS` | `24` / `7` | Rolling cache and resolved-error retention |
 | `TEAMPULSE_WORK_WINDOW_DAYS` | `30` | "Recently relevant" work window |
 | `TEAMPULSE_ACTIVITY_DAYS` | `7` | Activity and timelog window |
-| `TEAMPULSE_CONTRIBUTIONS_REFRESH_MINUTES` | `60` | How often the 12-month contribution calendar is refreshed |
+| `TEAMPULSE_CONTRIBUTIONS_REFRESH_MINUTES` | `60` | Refresh interval for the contribution calendar, team history and milestone statistics |
 | `TEAMPULSE_TIMEZONE` | `UTC` | Time zone for calendar-day buckets |
 | `TEAMPULSE_STALLED_DAYS` | `7` | Open items without an update for this long are "stalled" |
 | `TEAMPULSE_DUE_SOON_DAYS` | `7` | Due dates within this many days are "due soon" |
 | `TEAMPULSE_MILESTONES_MAX` | `12` | Milestones whose progress is computed (`0` turns it off) |
-| `TEAMPULSE_MAX_TRACKED_USERS` | `30` | Selected users plus team members whose history is kept |
+| `TEAMPULSE_MAX_TRACKED_USERS` | `30` | History limit for additional team members after reserving slots for every selected user |
 | `TEAMPULSE_TEAMS_READONLY` | `false` | Lock creating, editing and deleting teams |
 | `TEAMPULSE_TEAM_PERSON_BREAKDOWN` | `false` | Show the per-person table in team reports |
 
@@ -288,7 +307,8 @@ HTTP API: `GET /api/health`, `/api/status`, `/api/users`, `/api/dashboard`,
 `GET|POST /api/teams`, `PUT|DELETE /api/teams/{id}`, `POST /api/teams/{id}/apply`,
 `GET /api/teams/{id}/report?period=week|month|quarter&offset=N` and
 `GET /api/teams/{id}/digest`, `GET /api/meeting-summary?user_ids=1,2&days=7` and
-`GET /api/about`. Interactive docs are at `/api/docs`.
+`GET /api/about`. Swagger UI is at `/api/docs` and loads its assets from a CDN. The local
+OpenAPI schema is at `/api/openapi.json`.
 
 Why and how GitLab's GraphQL API is used (timelogs and epics) and what it saves compared
 with REST is explained in [`docs/GRAPHQL.md`](docs/GRAPHQL.md).
@@ -325,14 +345,16 @@ scenario), migrations and drift, the API, the CLI and the browser flows from VIS
 
 ### Versioning and commits
 
-[Semantic Versioning](https://semver.org/): every commit bumps the patch version and major
-features bump the minor version (`tools/bump_version.py`). Commits follow
-[Conventional Commits](https://www.conventionalcommits.org/) and are atomic, with the version
-appended, e.g. `feat(docker): … (v0.1.0)`. See [`CHANGELOG.md`](CHANGELOG.md).
+Release commits bump the patch version, or the minor version for major features, using
+`tools/bump_version.py`. Each release commit includes the version in its subject.
+[Semantic Versioning](https://semver.org/)
+
+Use atomic commits and record the changes in the changelog.
+[Conventional Commits](https://www.conventionalcommits.org/) · [Changelog](CHANGELOG.md)
 
 ## Documentation
 
-- [`docs/VISION.md`](docs/VISION.md): full product requirements and acceptance criteria.
+- [`docs/VISION.md`](docs/VISION.md): product principles, prototype requirements and acceptance criteria.
 - [`AGENTS.md`](AGENTS.md): how to work in this repository (commands, quality gate,
   architecture and frontend rules, release flow), written for AI coding agents and humans alike.
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): C4 architecture overview with Mermaid
@@ -351,6 +373,8 @@ appended, e.g. `feat(docker): … (v0.1.0)`. See [`CHANGELOG.md`](CHANGELOG.md).
   findings and what was done about each.
 - [`docs/ideas20261015.md`](docs/ideas20261015.md) and [`docs/plan.md`](docs/plan.md): the
   reviewed feature ideas and the implementation plans from v0.4.0 on.
+- [`docs/mutation-testing-handoff.md`](docs/mutation-testing-handoff.md): saved experiment results
+  and the current release policy.
 - [`CHANGELOG.md`](CHANGELOG.md): release history.
 - [`docs/SECURITY.md`](docs/SECURITY.md): how to report vulnerabilities and the deployment
   assumptions.

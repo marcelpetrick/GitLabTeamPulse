@@ -30,8 +30,11 @@ GitLab Team Pulse is a prototype for **trusted internal networks** (see
   The SQLite file holds cached GitLab data (names, titles, timelogs), so treat backups of it
   accordingly.
 
-Built-in safeguards: a strict Content Security Policy, no CORS, writes refused when a browser
-sends them from another site (CSRF), unknown `Host` names refused when bound to localhost (DNS
-rebinding; set `TEAMPULSE_ALLOWED_HOSTS` behind a proxy), sanitized GitLab links,
-throttled manual refresh, a non-root image, and weekly Dependabot updates for pinned
-dependencies.
+The dashboard uses a strict Content Security Policy. Swagger UI at `/api/docs` loads assets
+from a CDN. Other safeguards include no CORS, a guard against cross-site writes (CSRF), host
+validation when bound to loopback, sanitized GitLab links, throttled manual refresh, and a
+non-root container image. Set `TEAMPULSE_ALLOWED_HOSTS` to the public host names when using
+a reverse proxy.
+
+Dependabot checks pinned dependencies weekly. Maintainers can sign in to GitHub to manage
+vulnerability alerts in [the repository's Dependabot dashboard](https://github.com/marcelpetrick/GitLabTeamPulse/security/dependabot).

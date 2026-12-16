@@ -53,8 +53,10 @@ includes everything below it). Teams are stored in SQLite and shared, like the s
 - **Show on dashboard** (Teams view or the *Show team…* selector) replaces the shared
   selection with the team's members.
 - Team members do **not** have to be on the dashboard. Their history is refreshed hourly
-  (`TEAMPULSE_MAX_TRACKED_USERS`, default 30, caps how many people are tracked in total).
-  Leaving every team and the selection removes their stored history.
+  by default. `TEAMPULSE_MAX_TRACKED_USERS` (default 30) reserves space for the dashboard
+  selection first, then includes additional team members up to the limit. The dashboard
+  selection itself has no cap. After a user leaves every team and the selection, retention
+  cleanup removes their stored history when the cache expires.
 
 ### Team report
 
@@ -98,6 +100,8 @@ comparing per-person activity is also subject to works-council co-determination
 | `outcomes` (merged MRs, closed issues) | 53 weeks | hourly, incremental by update time | 2 lists per person |
 | milestone statistics | while referenced | hourly | 1+ per milestone |
 
-The first sync after the upgrade refetches each person's year of events once to build the
-per-project history (about as long as the first contribution-calendar backfill). Raw events are
-still kept only for the short dashboard window.
+The first history sync for each tracked user backfills about a year of events to build the
+per-project history. Successful history refreshes follow
+`TEAMPULSE_CONTRIBUTIONS_REFRESH_MINUTES` (default 60). Retention keeps the 53-week reporting
+window plus one week of slack. Raw events are kept for the short dashboard window and the
+recent-actions list.

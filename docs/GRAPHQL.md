@@ -47,9 +47,10 @@ timelogs(username: $username, startTime: $start, endTime: $end, first: 100, afte
 }
 ```
 
-**Efficiency:** one request per selected user per refresh (more only when a user has
-over 100 entries in seven days). The response contains only the fields the dashboard
-renders: duration, date, summary, project, and the linked issue or MR.
+**Efficiency:** one request per user and date range when it fits on a single page of 100
+entries. That range is `TEAMPULSE_ACTIVITY_DAYS` for the dashboard, seven days by default.
+Team reporting uses a separate history sync. The response provides time spent, date,
+summary, project, and the linked issue or MR.
 
 ### 2. Epics (work items)
 
@@ -84,9 +85,9 @@ and MRs. If an instance rejects the `state` argument before it ever worked, Team
 back to one unfiltered query and filters locally for the rest of the process; if it fails
 after it worked, the last known good epics are kept.
 
-**Efficiency:** at most two requests per five top-level groups the monitored people work in,
-for all of them together, filtered on the server by assignee and by update time or state,
-never all epic history. On the production instance (8 people, 31 top-level paths) this cut the
+**Efficiency:** without pagination or fallbacks, each batch of up to five top-level groups
+uses up to two requests for all monitored people, filtered by assignee and by update time or
+state. On the production instance (8 people, 31 top-level paths) this cut the
 epic requests per sync from 132 to 20, and to fewer once the personal namespaces are known.
 
 ## How it is implemented

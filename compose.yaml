@@ -1,7 +1,5 @@
 # Production-style deployment: persistent SQLite volume and the token as a Docker secret.
-#   mkdir -p secrets && printf '%s' 'glpat-...' > secrets/gitlab_token && chmod 600 secrets/gitlab_token
-#   TEAMPULSE_GITLAB_URL=https://gitlab.example.com docker compose up -d
-# Try it without GitLab:  docker compose run --rm -p 8000:8000 teampulse demo --host 0.0.0.0
+# See the Docker / Compose section in README.md for secret setup and startup.
 services:
   teampulse:
     image: ghcr.io/marcelpetrick/gitlabteampulse:latest

@@ -1,7 +1,13 @@
 # Changelog
 
-Every commit bumps the patch version; major features bump the minor version.
-The full per-commit history is `git log --oneline` (each subject ends with its version).
+Release commits bump the patch version, or the minor version for major features.
+See `git log --oneline` for the full commit history.
+
+## Unreleased
+
+- Correct the Docker Compose token setup for the non-root container user.
+- Synchronize development, deployment, sync and release documentation with the current code.
+- Make coverage of the contribution backfill date boundary independent of generated fixture dates.
 
 ## 0.5.11 (2026-12-16): strengthen browser regression tests
 

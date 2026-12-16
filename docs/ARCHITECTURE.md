@@ -21,7 +21,7 @@ The decisions below follow from a few requirements in the vision:
 | --- | --- |
 | Fast UI, never blocked by GitLab (§5.4, §31) | The browser reads only the local SQLite cache; GitLab is crawled in the background |
 | Resilience: never replace good data with failure (§5.5, §17) | Per-user, per-dataset transactions; failures record diagnostics but keep the last good snapshot |
-| Minimal GitLab load (§5.6, §20) | Detailed crawling only for selected users, incremental activity, on-demand project metadata, bounded concurrency |
+| Minimal GitLab load (§5.6, §20) | Detailed sync for selected users, bounded history sync for other team members, incremental activity and on-demand project metadata |
 | Observable by default (§5.7, §29) | Freshness on every payload, persisted diagnostics, readable stdout logs |
 | Simple deployment (§5.8, §21.5) | One Python process, one SQLite file, exactly one worker (single scheduler owner) |
 | No Node.js toolchain, no CDN (§22) | Plain HTML/CSS/ES modules and native SVG charts shipped inside the Python package |
@@ -74,8 +74,8 @@ flowchart TB
     gitlab["<b>Self-managed GitLab</b><br/>[Software System]<br/>REST v4 and GraphQL"]
 
     lead -->|"uses (HTTPS)"| spa
-    spa -->|"status, dashboard, users,<br/>selection, refresh (JSON)"| api
-    api -->|"reads cache,<br/>writes selection (SQL)"| db
+    spa -->|"status, dashboard, users,<br/>selection, teams, refresh (JSON)"| api
+    api -->|"reads cache, writes<br/>selection and teams (SQL)"| db
     api -->|"wakes for refresh and<br/>new selections (in-process)"| worker
     worker -->|"commits snapshots<br/>atomically (SQL)"| db
     worker -->|"reads only: read_api<br/>(HTTPS, bounded concurrency)"| gitlab
@@ -112,7 +112,7 @@ when the owner stops; `gitlab-team-pulse refresh` refuses to run while a server 
 flowchart TB
     subgraph proc["Python process [Container]"]
         direction TB
-        subgraph web["Web side: reads only"]
+        subgraph web["Web side: local data and controls"]
             routes["<b>API router</b><br/>[Component: app.py]<br/>health, status, users, selection,<br/>dashboard, teams, errors, refresh"]
             reader["<b>Read model</b><br/>[Component: dashboard.py]<br/>batched queries, attention list,<br/>milestones, URL sanitizing"]
             teams["<b>Team reports</b><br/>[Component: teams.py]<br/>periods, scope, deltas,<br/>knowledge spread, digest"]
@@ -134,6 +134,7 @@ flowchart TB
     gitlab["<b>Self-managed GitLab</b><br/>[Software System]"]
 
     routes --> reader
+    routes -->|"writes selection and teams"| db
     routes --> teams
     teams -->|reads aggregates| db
     routes --> meet
@@ -172,11 +173,10 @@ flowchart TB
   commits its data, its sync state and the bumped version counter together, or not at all.
 - **Reads never trigger crawls.** The API router uses the read model only; the most it can do
   to the scheduler is wake it.
-- **Three version counters.** `data_version` changes on every sync step (the dashboard);
-  `users_version` changes only with the directory or the selection (the People view);
-  `teams_version` changes when a team is created, edited or deleted. Each browser view
-  refetches only when its own counter moves. While a refresh runs, the dashboard reloads at
-  most every 10 seconds; bump a counter only when something was actually written.
+- **Three version counters.** `data_version` signals changes relevant to the dashboard,
+  `users_version` signals directory or selection changes, and `teams_version` signals
+  team creation, edits and deletion. The browser uses these counters to fetch the affected
+  payloads. While a refresh runs, dashboard polling reloads its data at most every 10 seconds.
 - **Browser requests are checked.** A middleware refuses writes (POST, PUT, PATCH, DELETE)
   that a browser sends from another site (`Sec-Fetch-Site`, `Origin`) and, when bound to a
   loopback address, any `Host` other than `localhost`, `127.0.0.1` and `[::1]` (DNS rebinding;
@@ -190,21 +190,22 @@ flowchart TB
 
 | Category | Who | Cadence | Source (GitLab Free) |
 | --- | --- | --- | --- |
-| `work` | selected | every run (10 min) | REST issues / MRs: updated in the work window, plus all open ones |
-| `activity`, `timelogs` | selected | every run | REST events, GraphQL timelogs (7 days) |
+| `work` | selected | every run (10 min by default) | REST issues and MRs, plus optional GraphQL epics. Includes recently updated and open items |
+| `activity`, `timelogs` | selected | every run | REST events and GraphQL timelogs (`TEAMPULSE_ACTIVITY_DAYS`, default 7) |
 | `contributions` | selected + team members | hourly | REST events: calendar counts and `activity_daily` |
 | `timelog_history` | selected + team members | hourly | GraphQL timelogs: backfill 53 weeks, then re-read 31 days |
 | `outcomes` | selected + team members | hourly | REST merged MRs (author) and issues (assignee), incremental |
 | `milestones` | global | hourly | REST milestone issues of up to 12 active milestones of open work |
 
+The hourly history and milestone intervals use `TEAMPULSE_CONTRIBUTIONS_REFRESH_MINUTES`.
 A milestone that cannot be read keeps its last statistics and becomes a diagnostic, without
 breaking the hourly cadence. Errors that are about GitLab as a whole (a rejected token, a rate
 limit, an outage) are the exception: the category counts as failed and is retried on the next
 run, so a replaced token or a recovered GitLab clears the warning within minutes.
 
-Team members who are not selected only get the hourly history categories (capped by
-`TEAMPULSE_MAX_TRACKED_USERS`). History is stored as daily aggregates and finished items, never
-as raw events, and is trimmed to the 53-week calendar window. See
+Team members outside the selection receive only the history categories. The selection takes
+priority when filling `TEAMPULSE_MAX_TRACKED_USERS` slots. History is stored as daily aggregates
+and finished items. Cleanup retains up to 54 weeks for the 53-week calendar. See
 [`features/steering-signals.md`](features/steering-signals.md).
 
 ## Dynamic view: manual "Refresh now"
@@ -442,4 +443,4 @@ flowchart LR
 | Bounded concurrency and retries | Semaphore, exponential backoff with jitter, `Retry-After` | `tests/test_gitlab_client.py` |
 | Secrets never leak | `SecretStr`, log redaction, same-host pagination | `tests/test_api.py::test_token_never_leaks`, Docker smoke test |
 | UI behaviour | Plain ES modules, polling on version counters | Playwright suite in `tests/e2e/` |
-| Maintainability | Strict mypy, Ruff, line and branch coverage gates of 99 % each, Alembic drift check | `localPipeline.sh` in CI |
+| Maintainability | Strict mypy, Ruff, independent 100% Python line and branch coverage gates, Alembic drift check | `localPipeline.sh` locally and in CI |

@@ -1,3 +1,11 @@
+# Plan — v0.5.8 through v0.5.11: dependency refresh and release checks
+
+**Status: released as v0.5.11 on 2026-12-16.** Updated the dependency pins and lockfile,
+fixed Playwright startup in GitLab CI, and enforced independent 100% line and branch
+coverage in the local pipeline and on GitHub branch and tag builds. Added four browser
+regressions for API contracts, formatting and DOM helpers. The mutation testing experiment
+ended and is outside the release gates. [Saved mutation testing results](mutation-testing-handoff.md)
+
 # Plan — v0.5.7: maintenance cycle
 
 **Status: done on 2026-12-10.** Dependency update; line and branch coverage gated at 99 % each

@@ -52,9 +52,9 @@ setting.
 | Concern | Approach |
 | --- | --- |
 | First sync | Backfill: page through one year of the user's events once (bounded page count) |
-| Later syncs | Incremental: refetch only from the last counted day; runs at most every `TEAMPULSE_CONTRIBUTIONS_REFRESH_MINUTES` (default 60), not every 10 minutes |
-| Storage | New table `contribution_days(user_id, day, count)` (Alembic 0003); about 365 small rows per selected user |
-| Retention | Days older than the visible 53-week window are purged. Deselected users lose them with the rest of their cache |
+| Later syncs | Incremental: recount from the day before the last counted day. The normal interval is `TEAMPULSE_CONTRIBUTIONS_REFRESH_MINUTES` (default 60). Failed runs retry on the next sync |
+| Storage | `contribution_days(user_id, day, count)` (Alembic 0003) stores the calendar. The same events feed `activity_daily` for team reporting |
+| Retention | Cleanup keeps the 53-week window plus one week of slack. History is kept for users who stay in a team after deselection. For users outside both the selection and teams, ordinary cache expiry removes it |
 | Resilience | Its own dataset, `contributions:<user>`, with last-known-good semantics: a failed refresh keeps the previous graph |
 
 ## UI
