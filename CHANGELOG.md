@@ -3,6 +3,11 @@
 Every commit bumps the patch version; major features bump the minor version.
 The full per-commit history is `git log --oneline` (each subject ends with its version).
 
+## 0.5.8 (2026-12-16): refresh dependencies
+
+- Update FastAPI, Uvicorn, Playwright, Ruff, and uv.
+- Refresh the transitive Python lockfile.
+
 ## 0.5.7 (2026-12-10): maintenance, coverage gates, dashboard after a selection change
 
 - **Dashboard:** after people are added or removed on the People view, opening the dashboard
