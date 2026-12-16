@@ -13,7 +13,7 @@ OPEN_REPORTS=true
 REPORT_DIR=""
 PIPELINE_LOG_DIR=""
 REMOVE_PIPELINE_LOG_DIR=true
-COVERAGE_MIN=99  # line and branch coverage, each on its own (tools/coverage_gate.py)
+COVERAGE_MIN=100  # line and branch coverage, each on its own (tools/coverage_gate.py)
 IMAGE_TAG="gitlab-team-pulse:pipeline"
 
 declare -a SUMMARY_LINES=()
@@ -161,18 +161,19 @@ stage_tests() {
     log "Running unit and integration tests with coverage."
     local log_path="${PIPELINE_LOG_DIR}/pytest.log"
     # A reused --report-dir must not show the previous run's coverage after a failed test run.
-    rm -rf "${PIPELINE_LOG_DIR}/coverage-gate.log" "${PIPELINE_LOG_DIR}/badges"
-    if run_logged "${log_path}" uv run pytest -m "not e2e" \
+    local report="${PIPELINE_LOG_DIR}/coverage.xml" status="PASS"
+    rm -rf "${report}" "${PIPELINE_LOG_DIR}/coverage-gate.log" "${PIPELINE_LOG_DIR}/badges"
+    run_logged "${log_path}" uv run pytest -m "not e2e" \
         --cov --cov-report=term-missing --cov-report=html:htmlcov \
-        --cov-report="xml:${PIPELINE_LOG_DIR}/coverage.xml" \
+        --cov-report="xml:${report}" \
         --cov-fail-under="${COVERAGE_MIN}" \
-        --junitxml="${PIPELINE_LOG_DIR}/junit.xml" \
-        && run_logged "${PIPELINE_LOG_DIR}/coverage-gate.log" uv run python tools/coverage_gate.py \
-            "${PIPELINE_LOG_DIR}/coverage.xml" --min-line "${COVERAGE_MIN}" \
-            --min-branch "${COVERAGE_MIN}" --badges "${PIPELINE_LOG_DIR}/badges"; then
-        local status="PASS"
+        --junitxml="${PIPELINE_LOG_DIR}/junit.xml" || status="FAIL"
+    if [[ -f "${report}" ]]; then
+        run_logged "${PIPELINE_LOG_DIR}/coverage-gate.log" uv run python tools/coverage_gate.py \
+            "${report}" --min-line "${COVERAGE_MIN}" --min-branch "${COVERAGE_MIN}" \
+            --badges "${PIPELINE_LOG_DIR}/badges" || status="FAIL"
     else
-        local status="FAIL"
+        status="FAIL"
     fi
     local coverage result
     coverage="$(grep -Eo '^(line|branch) coverage [0-9.]+%' "${PIPELINE_LOG_DIR}/coverage-gate.log" 2>/dev/null \

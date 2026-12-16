@@ -12,7 +12,7 @@ run:  ## serve the dashboard (needs TEAMPULSE_GITLAB_URL and a token)
 demo:  ## serve the dashboard against the built-in fake GitLab
 	uv run gitlab-team-pulse demo
 
-test:  ## unit + integration tests; line and branch coverage gates of 99% each
+test:  ## unit + integration tests; line and branch coverage gates of 100% each
 	uv run pytest --cov --cov-report=term-missing --cov-report=xml:coverage.xml
 	uv run python tools/coverage_gate.py coverage.xml
 

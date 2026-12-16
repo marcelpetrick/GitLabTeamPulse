@@ -297,7 +297,7 @@ with REST is explained in [`docs/GRAPHQL.md`](docs/GRAPHQL.md).
 
 ```bash
 make install     # uv sync --locked
-make test        # unit + integration tests, line and branch coverage gates of 99% each
+make test        # unit + integration tests, line and branch coverage gates of 100% each
 make e2e         # Playwright/Chromium browser tests against real HTTP servers
 make lint typecheck format
 make run         # serve against your GitLab (reads .env from the working directory)

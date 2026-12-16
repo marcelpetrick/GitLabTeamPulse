@@ -3,6 +3,11 @@
 Every commit bumps the patch version; major features bump the minor version.
 The full per-commit history is `git log --oneline` (each subject ends with its version).
 
+## 0.5.9 (2026-12-16): require full line and branch coverage
+
+- Require 100% line coverage and 100% branch coverage independently in local and CI checks.
+- Run the full GitHub pipeline on version tags and publish measured coverage even when a gate fails.
+
 ## 0.5.8 (2026-12-16): refresh dependencies
 
 - Update FastAPI, Uvicorn, Playwright, Ruff, and uv.

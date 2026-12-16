@@ -1,6 +1,6 @@
 """Coverage gate: line and branch coverage, each checked on its own, from a Cobertura XML report.
 
-Usage: python tools/coverage_gate.py coverage.xml [--min-line 99] [--min-branch 99] [--badges DIR]
+Usage: python tools/coverage_gate.py coverage.xml [--min-line 100] [--min-branch 100] [--badges DIR]
 
 Prints both ratios, writes Shields.io endpoint files (coverage-lines.json, coverage-branches.json)
 when --badges is given, and exits 1 when either ratio is below its minimum.
@@ -44,8 +44,8 @@ def badge(label: str, ratio: Ratio, minimum: float) -> dict[str, object]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("report", type=Path)
-    parser.add_argument("--min-line", type=float, default=99.0)
-    parser.add_argument("--min-branch", type=float, default=99.0)
+    parser.add_argument("--min-line", type=float, default=100.0)
+    parser.add_argument("--min-branch", type=float, default=100.0)
     parser.add_argument("--badges", type=Path)
     args = parser.parse_args(argv)
     lines, branches = read_report(args.report)
