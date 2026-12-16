@@ -1,4 +1,6 @@
 .venv/
+.uv-cache/
+.playwright/
 __pycache__/
 *.py[cod]
 *.egg-info/

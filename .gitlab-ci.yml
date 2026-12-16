@@ -10,11 +10,13 @@ variables:
 verify:
   stage: verify
   image: python:3.14-slim
+  variables:
+    DEBIAN_FRONTEND: noninteractive
   cache:
     key: uv-$CI_COMMIT_REF_SLUG
     paths: [.uv-cache, .playwright]
   before_script:
-    - apt-get update -qq && apt-get install -y -qq curl git >/dev/null
+    - apt-get update -qq && apt-get install -y -qq curl git libatomic1 >/dev/null
     - pip install --quiet uv==0.13.16
   script:
     - ./localPipeline.sh --noRun --noDocker --report-dir pipeline-reports

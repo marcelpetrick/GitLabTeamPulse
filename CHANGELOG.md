@@ -3,6 +3,11 @@
 Every commit bumps the patch version; major features bump the minor version.
 The full per-commit history is `git log --oneline` (each subject ends with its version).
 
+## 0.5.10 (2026-12-16): fix Playwright startup in GitLab CI
+
+- Install the atomic operations library required by Playwright's bundled Node on Debian slim.
+- Keep the GitLab CI dependency and browser caches out of linting and image builds.
+
 ## 0.5.9 (2026-12-16): require full line and branch coverage
 
 - Require 100% line coverage and 100% branch coverage independently in local and CI checks.
