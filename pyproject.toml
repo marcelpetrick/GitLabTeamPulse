@@ -18,13 +18,13 @@ classifiers = [
 ]
 dependencies = [
     "alembic==1.20.1",
-    "fastapi==0.168.1",
+    "fastapi==0.168.3",
     "gunicorn==27.0.1",
     "httpx==0.29.0",
     "pydantic==2.14.4",
     "pydantic-settings==2.16.4",
     "sqlalchemy==2.1.10",
-    "uvicorn==0.57.0",
+    "uvicorn==0.58.0",
     "uvicorn-worker==0.4.0",
 ]
 
@@ -35,14 +35,14 @@ gitlab-team-pulse = "gitlab_team_pulse.cli:main"
 dev = [
     "build==1.6.1",
     "httpx2==2.18.1",
-    "mypy==2.4.1",
-    "playwright==1.66.0",
+    "mypy==2.5.0",
+    "playwright==1.66.1",
     "pre-commit==4.7.0",
     "pytest==9.2.0",
     "pytest-asyncio==1.5.0",
     "pytest-cov==7.1.0",
     "respx==0.23.1",
-    "ruff==0.17.7",
+    "ruff==0.17.8",
 ]
 
 [tool.hatch.version]
